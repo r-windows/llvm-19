@@ -21,8 +21,22 @@ pacman --noconfirm -Sy
 pacman --noconfirm --needed -S patch make unzip pactoys
 pacman --noconfirm -S ${MINGW_PACKAGE_PREFIX}-{cc,libtre,pkgconf,xz,winpthreads-git,headers-git}
 
+# Our libc++ (headers and static libs) does not ship libc++.dll but depends on the
+# newer upstream libc++-runtime package, so install it with its dependencies.
+pacman --noconfirm --needed -S ${MINGW_PACKAGE_PREFIX}-libc++
+
+# Transitional: older builds of our libc++ still contain their own libc++.dll, which
+# is too old for upstream tools such as cmake. Overwrite it with the upstream runtime.
+if ! pacman -Q ${MINGW_PACKAGE_PREFIX}-libc++-runtime > /dev/null 2>&1; then
+  pacman --noconfirm -Sddw $MINGW_ARCH/${MINGW_PACKAGE_PREFIX}-libc++-runtime
+  pkgfile=$(basename $(pacman -Sddp $MINGW_ARCH/${MINGW_PACKAGE_PREFIX}-libc++-runtime))
+  echo "Extracting ${MINGW_ARCH}/bin from ${pkgfile}"
+  tar -xvf "/var/cache/pacman/pkg/${pkgfile}" -C / "${MINGW_ARCH}/bin"
+  unset pkgfile
+fi
+
 # Some upstream DLL files
-pacman --noconfirm --needed -Sdd ${MINGW_PACKAGE_PREFIX}-{gcc-libs,libwinpthread,libc++}
+pacman --noconfirm --needed -Sdd ${MINGW_PACKAGE_PREFIX}-{gcc-libs,libwinpthread}
 
 # Avoid libssp dependency
 sed -i 's/-Wp,-D_FORTIFY_SOURCE=2//g' /etc/makepkg_mingw.d/*.conf

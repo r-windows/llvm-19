@@ -11,7 +11,10 @@ _version=19.1.7
 _rc=""
 _tag=llvmorg-${_version}${_rc}
 pkgver=${_version}${_rc/-/}
-pkgrel=3
+pkgrel=4
+# Epoch so that upstream libc++-runtime (which conflicts with libc++<23.1.6-2)
+# can be installed alongside our pinned libc++ headers/static libs.
+epoch=1
 arch=(any)
 mingw_arch=('mingw32' 'mingw64' 'ucrt64' 'clang64' 'clangarm64')
 url="https://libcxx.llvm.org/"
@@ -140,11 +143,16 @@ package_libc++() {
              || true))
   conflicts=("${MINGW_PACKAGE_PREFIX}-libc++abi")
   replaces=("${MINGW_PACKAGE_PREFIX}-libc++abi")
-  depends=($( (( _clangprefix )) && echo \
+  depends=("${MINGW_PACKAGE_PREFIX}-libc++-runtime"
+           $( (( _clangprefix )) && echo \
              "${MINGW_PACKAGE_PREFIX}-libunwind" \
              || echo "${MINGW_PACKAGE_PREFIX}-cc-libs"))
 
   DESTDIR="${pkgdir}" ${MINGW_PREFIX}/bin/cmake --build "${srcdir}/build-${MSYSTEM}" --target install-cxx install-cxxabi
+
+  # Do not ship libc++.dll: it comes from the upstream msys2 libc++-runtime package,
+  # so the runtime can be newer than the pinned headers and static libs.
+  rm -rf "${pkgdir}${MINGW_PREFIX}/bin"
 
   install -Dm644 "${srcdir}"/libcxx/LICENSE.TXT "${pkgdir}"${MINGW_PREFIX}/share/licenses/libc++/LICENSE
 }
